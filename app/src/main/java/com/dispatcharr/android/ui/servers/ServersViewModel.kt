@@ -7,6 +7,7 @@ import com.dispatcharr.android.data.model.AuthMode
 import com.dispatcharr.android.data.model.ServerProfile
 import com.dispatcharr.android.data.remote.DispatcharrException
 import com.dispatcharr.android.data.remote.SessionManager
+import com.dispatcharr.android.data.remote.describeNetworkError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,7 +81,7 @@ class ServersViewModel(
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     connecting = false,
-                    error = "Network error: ${e.message}",
+                    error = describeNetworkError(e),
                 )
             }
         }

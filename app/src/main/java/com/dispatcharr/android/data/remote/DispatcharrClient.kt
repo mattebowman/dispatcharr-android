@@ -11,7 +11,9 @@ import com.dispatcharr.android.data.model.ServerProfile
 import com.dispatcharr.android.data.model.Stream
 import com.dispatcharr.android.data.model.TokenRequest
 import com.dispatcharr.android.data.model.TokenResponse
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -71,18 +73,22 @@ class DispatcharrClient(
         return builder.build()
     }
 
-    private suspend fun execute(request: Request): String {
-        okHttpClient.newCall(request).execute().use { resp ->
-            val text = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                throw DispatcharrException(
-                    "HTTP ${resp.code} for ${request.url.encodedPath}",
-                    resp.code,
-                )
+    private suspend fun execute(request: Request): String =
+        // OkHttp's execute() is blocking: never run it on the caller's thread.
+        // ViewModels launch on Dispatchers.Main, where the Android platform
+        // kills network use with NetworkOnMainThreadException.
+        withContext(Dispatchers.IO) {
+            okHttpClient.newCall(request).execute().use { resp ->
+                val text = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    throw DispatcharrException(
+                        "HTTP ${resp.code} for ${request.url.encodedPath}",
+                        resp.code,
+                    )
+                }
+                text
             }
-            return text
         }
-    }
 
     // ---- Auth -------------------------------------------------------------
 
