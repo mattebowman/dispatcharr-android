@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -114,15 +115,20 @@ class GuideViewModel(
     /** Human-readable "now" marker for a program, or null when outside today. */
     fun isAiringNow(program: GridProgram): Boolean {
         val now = Instant.now()
-        val start = runCatching { Instant.parse(program.start_time) }.getOrNull() ?: return false
-        val end = runCatching { Instant.parse(program.end_time) }.getOrNull() ?: return false
+        val start = parseInstant(program.start_time) ?: return false
+        val end = parseInstant(program.end_time) ?: return false
         return now >= start && now < end
     }
 
     fun duration(program: GridProgram): String {
-        val start = runCatching { Instant.parse(program.start_time) }.getOrNull() ?: return ""
-        val end = runCatching { Instant.parse(program.end_time) }.getOrNull() ?: return ""
+        val start = parseInstant(program.start_time) ?: return ""
+        val end = parseInstant(program.end_time) ?: return ""
         val minutes = Duration.between(start, end).toMinutes()
         return if (minutes in 1..60*24) "${minutes} min" else ""
     }
+
+    /** Parses server timestamps in either 'Z' (UTC) or ±HH:MM offset form. */
+    private fun parseInstant(value: String): Instant? = runCatching {
+        OffsetDateTime.parse(value).toInstant()
+    }.recoverCatching { Instant.parse(value) }.getOrNull()
 }

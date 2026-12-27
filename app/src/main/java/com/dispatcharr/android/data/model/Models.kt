@@ -93,6 +93,8 @@ data class Stream(
 /** Program row from GET /api/epg/grid/. Rows carry tvg_id, not channel id. */
 @Serializable
 data class GridProgram(
+    // Server sends integer ids; tolerate both number and string forms.
+    @Serializable(with = NumberOrStringSerializer::class)
     val id: String,
     val start_time: String,
     val end_time: String,

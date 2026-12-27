@@ -83,7 +83,7 @@ class ModelsTest {
         val payload = """
         {"data": [
           {
-            "id": "prefix-12-20261225T200000",
+            "id": 955190,
             "start_time": "2026-12-25T20:00:00Z",
             "end_time": "2026-12-25T21:00:00Z",
             "title": "Evening News",
@@ -101,6 +101,7 @@ class ModelsTest {
         """.trimIndent()
         val grid = json.decodeFromString(GridResponse.serializer(), payload)
         assertEquals(1, grid.data.size)
+        assertEquals("955190", grid.data[0].id)
         assertEquals("Evening News", grid.data[0].title)
         assertEquals("example.us", grid.data[0].tvg_id)
         assertEquals(true, grid.data[0].is_new)
