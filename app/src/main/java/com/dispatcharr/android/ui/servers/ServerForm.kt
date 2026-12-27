@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,7 +42,10 @@ fun ServerForm(
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    // No verticalScroll here: ServerForm is always embedded inside a scrolling
+    // parent (SettingsRoute). Nesting two vertical scrollers crashes with
+    // infinite-height constraints.
+    Column(modifier = modifier.padding(16.dp)) {
         Text("Connect to Dispatcharr", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Enter the address of your Dispatcharr server. Generate an API key in " +
