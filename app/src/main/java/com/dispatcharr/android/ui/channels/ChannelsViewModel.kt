@@ -63,7 +63,11 @@ class ChannelsViewModel(
             try {
                 val client = clientProvider()
                     ?: throw DispatcharrException("No server configured")
-                val groups = client.channelGroups().sortedBy { it.sort_order ?: Int.MAX_VALUE }
+                // Hide groups the server reports as empty (channel_count == 0).
+                // Groups without a count are kept — we can't judge them.
+                val groups = client.channelGroups()
+                    .filter { (it.channel_count ?: 1) > 0 }
+                    .sortedBy { it.sort_order ?: Int.MAX_VALUE }
                 _state.value = _state.value.copy(groups = groups, loadingGroups = false)
                 loadHome(client, groups)
             } catch (e: Exception) {

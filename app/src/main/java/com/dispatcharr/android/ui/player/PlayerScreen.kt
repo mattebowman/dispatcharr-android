@@ -71,6 +71,18 @@ fun PlayerScreen(viewModel: PlayerViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Keep the display awake while a channel is playing — Android would
+    // otherwise dim and lock during long unattended viewing.
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(view) {
+        val window = (view.context as? android.app.Activity)?.window
+        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     val exoPlayer = remember {
         ExoPlayer.Builder(context)
             .setLoadControl(

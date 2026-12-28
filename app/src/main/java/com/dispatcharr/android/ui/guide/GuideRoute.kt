@@ -77,12 +77,26 @@ fun GuideRoute(
 
     LaunchedEffect(Unit) { viewModel.load(LocalDate.now()) }
 
-    // Jump to "now" once today's data lands.
+    // Jump to "now" once today's data lands. Rows render lazily, so the
+    // scroll container may not be laid out when the data arrives — an early
+    // scrollTo() is silently clamped to 0. Wait for a laid-out container
+    // (a row or the timeline), then position on the current time.
     val rows = state.rows
     LaunchedEffect(rows, state.day) {
         if (rows.isNotEmpty() && state.day == LocalDate.now()) {
             val nowHour = java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }
-            hScroll.scrollTo((nowHour * HourWidth.value).toInt())
+            val target = (nowHour * HourWidth.value).toInt()
+            repeat(240) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (hScroll.maxValue > 0) {
+                    hScroll.scrollTo(target)
+                    // Re-assert on the next frame in case a late-attaching
+                    // container re-clamps the shared scroll state to 0.
+                    androidx.compose.runtime.withFrameNanos { }
+                    hScroll.scrollTo(target)
+                    return@LaunchedEffect
+                }
+            }
         }
     }
 
