@@ -41,7 +41,11 @@ import com.dispatcharr.android.ui.components.PlayerHandoff
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChannelsRoute(viewModel: ChannelsViewModel) {
+fun ChannelsRoute(
+    viewModel: ChannelsViewModel,
+    /** Opens the in-app player for a chosen stream; provided by navigation. */
+    onPlayStream: (Channel, Stream) -> Unit = { _, _ -> },
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -112,7 +116,11 @@ fun ChannelsRoute(viewModel: ChannelsViewModel) {
             error = state.detailError,
             isFavorite = state.favoriteIds.contains(channel.id),
             onToggleFavorite = { viewModel.toggleFavorite(channel.id) },
-            onPlay = { stream -> PlayerHandoff.openStream(context, stream) },
+            onPlay = { stream ->
+                // In-app player (ExoPlayer with client-side buffering).
+                onPlayStream(channel, stream)
+            },
+            onPlayExternal = { stream -> PlayerHandoff.openStream(context, stream) },
             onDismiss = viewModel::closeChannel,
         )
     }
@@ -159,6 +167,7 @@ private fun ChannelDetailSheet(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onPlay: (Stream) -> Unit,
+    onPlayExternal: (Stream) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -205,7 +214,12 @@ private fun ChannelDetailSheet(
                                 )
                             }
                         }
-                        Button(onClick = { onPlay(stream) }) { Text("Play") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onPlay(stream) }) { Text("Play") }
+                            OutlinedButton(onClick = { onPlayExternal(stream) }) {
+                                Text("External")
+                            }
+                        }
                     }
                 }
             }

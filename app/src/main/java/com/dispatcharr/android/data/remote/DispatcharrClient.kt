@@ -6,7 +6,9 @@ import com.dispatcharr.android.data.model.ChannelGroup
 import com.dispatcharr.android.data.model.EpgData
 import com.dispatcharr.android.data.model.GridProgram
 import com.dispatcharr.android.data.model.GridResponse
+import com.dispatcharr.android.data.model.NewRecording
 import com.dispatcharr.android.data.model.Page
+import com.dispatcharr.android.data.model.Recording
 import com.dispatcharr.android.data.model.ServerProfile
 import com.dispatcharr.android.data.model.Stream
 import com.dispatcharr.android.data.model.TokenRequest
@@ -163,6 +165,34 @@ class DispatcharrClient(
     suspend fun channelStreams(channelId: Int): List<Stream> {
         val text = execute(request("/channels/channels/$channelId/streams/"))
         return decodeList(text, Stream.serializer())
+    }
+
+    // ---- Recordings (DVR) -----------------------------------------------
+
+    /**
+     * POST /channels/channels/recordings/ — schedule a server-side recording.
+     * Times are ISO-8601 with timezone; the server applies global DVR
+     * pre/post offsets when the recording is EPG-derived (we don't send one).
+     * Requires Dispatcharr >= 0.33 (DVR landed in the 0.35 line).
+     */
+    suspend fun createRecording(
+        channelId: Int,
+        start: Instant,
+        end: Instant,
+    ): Recording = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(
+            NewRecording.serializer(),
+            NewRecording(channelId, start.toString(), end.toString()),
+        )
+        val text = execute(request("/channels/recordings/", "POST", body))
+        decode(text, Recording.serializer())
+    }
+
+    /** GET /channels/recordings/?channel={id} — recent recordings for a channel. */
+    suspend fun recordings(channelId: Int? = null): List<Recording> {
+        val params = if (channelId != null) "?channel=$channelId&page_size=50" else "?page_size=50"
+        val text = execute(request("/channels/recordings/$params"))
+        return decodeList(text, Recording.serializer())
     }
 
     // ---- EPG --------------------------------------------------------------

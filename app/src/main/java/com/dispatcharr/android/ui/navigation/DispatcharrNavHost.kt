@@ -15,6 +15,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import androidx.compose.runtime.LaunchedEffect
+import com.dispatcharr.android.ui.player.PlayerScreen
+import com.dispatcharr.android.ui.player.PlayerViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -41,6 +46,9 @@ object Dest {
     const val SEARCH = "search"
     const val FAVORITES = "favorites"
     const val SETTINGS = "settings"
+
+    /** In-app player. Args are URL-encoded channel name and stream URL. */
+    const val PLAYER = "player/{channelId}/{channelNameEnc}/{streamUrlEnc}"
 }
 
 private val bottomTabs = listOf(
@@ -80,6 +88,9 @@ fun DispatcharrNavHost(container: AppContainer) {
             serverIdProvider = { container.serverStore.currentActiveServerId() },
         )
     }
+    val playerViewModel = rememberViewModel {
+        PlayerViewModel(clientProvider = { container.sessionManager.client() })
+    }
     val favoritesViewModel = rememberViewModel {
         FavoritesViewModel(
             clientProvider = { container.sessionManager.client() },
@@ -90,9 +101,10 @@ fun DispatcharrNavHost(container: AppContainer) {
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val showBottomBar = bottomTabs.any { (route, _) ->
-        currentDestination?.hierarchy?.any { it.route == route } == true
-    }
+    val showBottomBar = currentDestination?.hierarchy?.any { it.route?.startsWith("player/") != true } == true &&
+        bottomTabs.any { (route, _) ->
+            currentDestination?.hierarchy?.any { it.route == route } == true
+        }
 
     Scaffold(
         bottomBar = {
@@ -123,12 +135,41 @@ fun DispatcharrNavHost(container: AppContainer) {
             startDestination = Dest.CHANNELS,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Dest.CHANNELS) { ChannelsRoute(channelsViewModel) }
+            composable(Dest.CHANNELS) {
+                ChannelsRoute(
+                    viewModel = channelsViewModel,
+                    onPlayStream = { channel, stream ->
+                        val name = java.net.URLEncoder.encode(channel.name, "UTF-8")
+                        val url = java.net.URLEncoder.encode(stream.url.orEmpty(), "UTF-8")
+                        navController.navigate("player/${channel.id}/$name/$url")
+                    },
+                )
+            }
             composable(Dest.GUIDE) { GuideRoute(guideViewModel) }
             composable(Dest.SEARCH) { SearchRoute(searchViewModel) }
             composable(Dest.FAVORITES) { FavoritesRoute(favoritesViewModel) }
             composable(Dest.SETTINGS) {
                 SettingsRoute(serversViewModel) { /* server activated; user stays in Settings */ }
+            }
+            composable(
+                route = Dest.PLAYER,
+                arguments = listOf(
+                    navArgument("channelId") { type = NavType.IntType },
+                    navArgument("channelNameEnc") { type = NavType.StringType },
+                    navArgument("streamUrlEnc") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                val channelId = entry.arguments?.getInt("channelId") ?: -1
+                val channelName = entry.arguments?.getString("channelNameEnc").orEmpty()
+                val streamUrl = entry.arguments?.getString("streamUrlEnc").orEmpty()
+                LaunchedEffect(entry) {
+                    playerViewModel.configure(
+                        channelId = channelId.takeIf { it > 0 },
+                        channelName = channelName,
+                        streamUrl = streamUrl,
+                    )
+                }
+                PlayerScreen(playerViewModel, onBack = { navController.popBackStack() })
             }
         }
     }
