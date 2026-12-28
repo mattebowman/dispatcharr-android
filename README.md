@@ -21,9 +21,15 @@ telemetry. Your server, your data.
   filter), debounced.
 - **Favorites** — star channels to keep them on deck. Stored locally on the
   device, per server.
+- **In-app player** — full-screen ExoPlayer (media3) with a generous
+  client-side buffer (up to 2 minutes held in memory) for smoother playback,
+  play/pause, ±10-second skip and a seek bar (skip/seek are enabled for
+  seekable DVR/timeshift and VOD streams; plain live MPEG-TS can't rewind),
+  and a **record button** that starts a 60-minute server-side DVR recording
+  (requires Dispatcharr ≥ 0.33).
 - **External player hand-off** — open any channel's stream in the player you
-  already use (VLC, MX Player, …) via a standard Android intent. No built-in
-  player in the core app.
+  already use (VLC, MX Player, …) via a standard Android intent; offered
+  alongside the in-app player.
 
 ## Building
 
@@ -69,7 +75,6 @@ injection via a tiny `AppContainer` — deliberately no Hilt/kapt at this scale.
 
 ## Roadmap
 
-- In-app player (media3/ExoPlayer) as an option alongside hand-off
 - Program details and EPG search
 - Sync favorites to the server via the user app-data API
 - Catch-up / timeshift support
