@@ -13,8 +13,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** One horizontally-scrollable row of channel tiles on the home screen. */
+data class HomeSection(
+    val group: ChannelGroup,
+    val channels: List<Channel>,
+    val loading: Boolean = true,
+)
+
 data class ChannelsUiState(
     val groups: List<ChannelGroup> = emptyList(),
+    val homeSections: List<HomeSection> = emptyList(),
+    val loadingHome: Boolean = false,
     val selectedGroupId: Int? = null,
     val channels: List<Channel> = emptyList(),
     val loadingGroups: Boolean = false,
@@ -38,7 +47,7 @@ class ChannelsViewModel(
     val state: StateFlow<ChannelsUiState> = _state.asStateFlow()
 
     init {
-        loadGroups()
+        loadGroups() // loads home sections after groups land
         viewModelScope.launch {
             serverIdProvider()?.let { id ->
                 favoritesStore.favorites(id).collect { ids ->
@@ -56,6 +65,7 @@ class ChannelsViewModel(
                     ?: throw DispatcharrException("No server configured")
                 val groups = client.channelGroups().sortedBy { it.sort_order ?: Int.MAX_VALUE }
                 _state.value = _state.value.copy(groups = groups, loadingGroups = false)
+                loadHome(client, groups)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loadingGroups = false, error = e.friendlyMessage())
             }
@@ -64,7 +74,38 @@ class ChannelsViewModel(
 
     fun selectGroup(groupId: Int?) {
         _state.value = _state.value.copy(selectedGroupId = groupId)
-        loadChannels()
+        if (groupId == null) loadHome() else loadChannels()
+    }
+
+    /** Home screen: first few channels of each group, row by row. */
+    private suspend fun loadHome(client: DispatcharrClient, groups: List<ChannelGroup>) {
+        _state.value = _state.value.copy(loadingHome = true)
+        val sections = mutableListOf<HomeSection>()
+        for (group in groups) {
+            sections += HomeSection(group = group, channels = emptyList(), loading = true)
+            _state.value = _state.value.copy(homeSections = sections.toList())
+            val channels = runCatching {
+                client.channels(page = 1, pageSize = 12, groupId = group.id).results
+            }.getOrDefault(emptyList())
+            val idx = sections.indexOfLast { it.group.id == group.id }
+            if (idx >= 0) sections[idx] = HomeSection(group = group, channels = channels, loading = false)
+            _state.value = _state.value.copy(homeSections = sections.toList())
+        }
+        _state.value = _state.value.copy(loadingHome = false)
+    }
+
+    fun loadHome() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loadingHome = true, error = null)
+            try {
+                val client = clientProvider()
+                    ?: throw DispatcharrException("No server configured")
+                val groups = _state.value.groups.sortedBy { it.sort_order ?: Int.MAX_VALUE }
+                loadHome(client, groups)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loadingHome = false, error = e.friendlyMessage())
+            }
+        }
     }
 
     fun loadChannels() {

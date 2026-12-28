@@ -1,5 +1,14 @@
 package com.dispatcharr.android.ui.channels
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +47,7 @@ import com.dispatcharr.android.ui.components.ChannelRow
 import com.dispatcharr.android.ui.components.ErrorState
 import com.dispatcharr.android.ui.components.LoadingState
 import com.dispatcharr.android.ui.components.PlayerHandoff
+import com.dispatcharr.android.ui.components.ChannelTile
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,16 +67,11 @@ fun ChannelsRoute(
                     onRetry = viewModel::loadGroups,
                 )
                 state.loadingGroups -> LoadingState()
-                state.selectedGroupId == null -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(state.groups, key = { it.id }) { group ->
-                        GroupRow(
-                            name = group.name,
-                            count = group.channel_count,
-                            onClick = { viewModel.selectGroup(group.id) },
-                        )
-                        HorizontalDivider()
-                    }
-                }
+                state.selectedGroupId == null -> HomeRows(
+                    state = state,
+                    onSeeAll = { viewModel.selectGroup(it) },
+                    onOpenChannel = { viewModel.openChannel(it) },
+                )
                 else -> Column(modifier = Modifier.fillMaxSize()) {
                     // Category detail header with back navigation.
                     val group = state.groups.firstOrNull { it.id == state.selectedGroupId }
@@ -229,6 +234,85 @@ private fun ChannelDetailSheet(
             ) {
                 Text(if (isFavorite) "Remove from favorites" else "Add to favorites")
             }
+        }
+    }
+}
+
+/**
+ * Home screen: one horizontally-scrollable row of channel tiles per category,
+ * each headed with the category name and count, plus a "See all" card opening
+ * the full category list (iMPlayer browsing style).
+ */
+@Composable
+private fun HomeRows(
+    state: com.dispatcharr.android.ui.channels.ChannelsUiState,
+    onSeeAll: (Int) -> Unit,
+    onOpenChannel: (Channel) -> Unit,
+) {
+    if (state.loadingHome && state.homeSections.isEmpty()) {
+        LoadingState()
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(state.homeSections, key = { it.group.id }) { section ->
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Text(
+                    text = buildString {
+                        append(section.group.name)
+                        section.group.channel_count?.let { append(" ($it)") }
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (section.loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.height(140.dp).width(48.dp).padding(16.dp),
+                        )
+                    }
+                    section.channels.forEach { channel ->
+                        ChannelTile(channel = channel, onClick = { onOpenChannel(channel) })
+                    }
+                    val total = section.group.channel_count ?: 0
+                    if (total > section.channels.size) {
+                        SeeAllCard(count = total, onClick = { onSeeAll(section.group.id) })
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeeAllCard(count: Int, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(112.dp)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "See all ($count)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }

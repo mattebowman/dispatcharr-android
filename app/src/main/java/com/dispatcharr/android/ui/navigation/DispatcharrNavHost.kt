@@ -79,7 +79,11 @@ fun DispatcharrNavHost(container: AppContainer) {
         )
     }
     val guideViewModel = rememberViewModel {
-        GuideViewModel(clientProvider = { container.sessionManager.client() })
+        GuideViewModel(
+            clientProvider = { container.sessionManager.client() },
+            favoritesStore = container.favoritesStore,
+            serverIdProvider = { container.serverStore.currentActiveServerId() },
+        )
     }
     val searchViewModel = rememberViewModel {
         SearchViewModel(
@@ -145,7 +149,16 @@ fun DispatcharrNavHost(container: AppContainer) {
                     },
                 )
             }
-            composable(Dest.GUIDE) { GuideRoute(guideViewModel) }
+            composable(Dest.GUIDE) {
+                GuideRoute(
+                    viewModel = guideViewModel,
+                    onPlayStream = { channel, stream ->
+                        val name = java.net.URLEncoder.encode(channel.name, "UTF-8")
+                        val url = java.net.URLEncoder.encode(stream.url.orEmpty(), "UTF-8")
+                        navController.navigate("player/${channel.id}/$name/$url")
+                    },
+                )
+            }
             composable(Dest.SEARCH) { SearchRoute(searchViewModel) }
             composable(Dest.FAVORITES) { FavoritesRoute(favoritesViewModel) }
             composable(Dest.SETTINGS) {

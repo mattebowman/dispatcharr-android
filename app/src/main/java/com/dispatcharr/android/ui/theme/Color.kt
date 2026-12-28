@@ -41,6 +41,12 @@ private val LightColors = lightColorScheme(
 /** Surface tint used for selected/highlighted rows (TiviMate-style selection). */
 val SelectionTint = Color(0xFF24344D)
 
+/** Grid row / timeline background (dark-tuned, fine in both modes). */
+val SurfaceRow = Color(0xFF10151F)
+
+/** Lifted surface for selected rows and detail headers. */
+val SurfaceHigh = Color(0xFF1D2735)
+
 @Composable
 fun DispatcharrTheme(content: @Composable () -> Unit) {
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
